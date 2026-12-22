@@ -5,6 +5,7 @@
 ![PySpark](https://img.shields.io/badge/PySpark-Processing-E25A1C)
 ![Athena](https://img.shields.io/badge/Athena-Analytics-4053D6)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
+
 An end-to-end batch data engineering project for restaurant sales and customer analytics using AWS and Python.
 
 ## Architecture
