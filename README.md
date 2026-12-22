@@ -1,5 +1,10 @@
 # Restaurant Business Insights
-
+![SQL Server](https://img.shields.io/badge/SQL_Server-Database-CC2927)
+![RDS](https://img.shields.io/badge/Amazon_RDS-Source-527FFF)
+![Glue](https://img.shields.io/badge/AWS_Glue-ETL-8C4FFF)
+![PySpark](https://img.shields.io/badge/PySpark-Processing-E25A1C)
+![Athena](https://img.shields.io/badge/Athena-Analytics-4053D6)
+![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
 An end-to-end batch data engineering project for restaurant sales and customer analytics using AWS and Python.
 
 ## Architecture
