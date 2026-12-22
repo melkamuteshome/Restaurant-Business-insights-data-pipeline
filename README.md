@@ -1,4 +1,5 @@
 # Restaurant Business Insights
+
 ![SQL Server](https://img.shields.io/badge/SQL_Server-Database-CC2927)
 ![RDS](https://img.shields.io/badge/Amazon_RDS-Source-527FFF)
 ![Glue](https://img.shields.io/badge/AWS_Glue-ETL-8C4FFF)
@@ -6,7 +7,31 @@
 ![Athena](https://img.shields.io/badge/Athena-Analytics-4053D6)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
 
-An end-to-end batch data engineering project for restaurant sales and customer analytics using AWS and Python.
+## Project Overview
+
+This AWS batch pipeline turns **131,328 restaurant orders** from SQL Server into eight analytical datasets for a seven-page Streamlit dashboard. It supports sales comparisons across locations, seasonal demand analysis, and customer segmentation.
+
+A central reporting challenge was keeping sales totals accurate when orders lacked customer IDs. The pipeline includes those orders in revenue reporting while limiting customer segmentation to identified customers. That distinction accounts for **$166,205.94** in sales and reconciles dashboard revenue to the source with **$0.00 unexplained**.
+
+## Key Project Metrics
+
+| Metric | Observed result |
+|---|---:|
+| Total revenue | $1,778,729.14 |
+| Orders | 131,328 |
+| Order lines | 203,518 |
+| Average order value | $13.54 |
+| Identified customers | 20,174 |
+| Daily customer snapshot rows | 10,835,964 |
+| Analytical datasets | 8 |
+| Dashboard pages | 7 |
+
+## Business Questions
+
+- How do sales vary by location, period, and season?
+- Which customers buy frequently, spend the most, or show signs of inactivity?
+- How much revenue can be attributed to identified customers?
+- Does the source capture enough information to evaluate discounts?
 
 ## Architecture
 
@@ -20,70 +45,101 @@ flowchart TD
  E --> F[Streamlit Dashboard]
 ```
 
-## Technology stack
+## Pipeline Design
 
-- Amazon RDS for SQL Server: relational source and staging
-- AWS Glue 5.0 and PySpark: batch transformations
-- Amazon S3 and Parquet: analytical storage
-- AWS Glue Data Catalog: table metadata
-- Amazon Athena: serverless SQL analytics
-- Python, PyAthena and Streamlit: interactive dashboard
-- IAM and CloudWatch: access control and job monitoring
+| Stage | Technology | Role |
+|---|---|---|
+| Source | Amazon RDS for SQL Server | Stores relational source and staging data in `restaurant_db`. |
+| Batch transformation | AWS Glue 5.0, PySpark | Computes sales, location, and customer metrics. |
+| Storage | Amazon S3, Apache Parquet | Stores analytical outputs separately from the transactional database. |
+| Metadata | AWS Glue Data Catalog | Maps table definitions to S3 locations. |
+| SQL analytics | Amazon Athena | Queries the eight datasets in `restaurant_analytics_v2_db`. |
+| Dashboard | Python, PyAthena, Streamlit | Presents sales and customer metrics across seven pages. |
+| Operations | AWS IAM, CloudWatch | Controls access and monitors job execution. |
 
-## Implementation
+**Recorded execution.** On December 8, 2026, the Glue job `restaurant-business-metrics-etl` completed successfully in **3 minutes 22 seconds** using two G.1X workers. This timing describes one run.
 
-Source database: `restaurant_db`. The pipeline extracts restaurant data, transforms business metrics using PySpark, writes eight analytical datasets to S3, and exposes them through Athena database `restaurant_analytics_v2_db`. The final Glue job `restaurant-business-metrics-etl` succeeded on December 8, 2026, with two G.1X workers and an execution time of 3 minutes 22 seconds.
+## Analytical Datasets
 
-## Analytical datasets
-
-| Table | Observed rows | Purpose |
+| Athena table | Observed rows | Purpose |
 |---|---:|---|
-| sales_trends | 98,498 | Sales trends by period and aggregation level |
-| sales_seasonality | 60,048 | Seasonal sales analysis |
-| location_performance | 28 | Location performance records |
-| discount_effectiveness | 601 | Discount data coverage and revenue analysis |
-| customer_rfm | 20,174 | Customer segmentation |
-| customer_daily_snapshot | 10,835,964 | Historical customer spending snapshots |
-| customer_churn | 20,174 | Churn risk indicators |
-| loyalty_performance | 2 | Loyalty performance comparison |
+| `sales_trends` | 98,498 | Sales by period and aggregation level |
+| `sales_seasonality` | 60,048 | Seasonal sales patterns |
+| `location_performance` | 28 | Location comparisons |
+| `discount_effectiveness` | 601 | Discount field coverage and revenue analysis |
+| `customer_rfm` | 20,174 | Customer segments |
+| `customer_daily_snapshot` | 10,835,964 | Customer spending history by date |
+| `customer_churn` | 20,174 | Rule-based churn risk indicators |
+| `loyalty_performance` | 2 | Loyalty comparisons |
 
-## Validated business results (USD)
+**Aggregation rules.** Select one reporting level when totaling sales. Combining overlapping rollups double-counts transactions. For cumulative spending, select the snapshot date of interest. Summing daily balances counts earlier purchases repeatedly.
 
-| Metric | Value |
+## Data Quality & Revenue Reconciliation
+
+Source and dashboard order counts and revenue totals matched. Separating orders by customer ID availability explains the difference between customer spending and total sales.
+
+| Revenue component | Amount |
 |---|---:|
-| Total revenue | $1,778,729.14 |
-| Total orders | 131,328 |
-| Order lines | 203,518 |
-| Identified customers | 20,174 |
-| Average order value | $13.54 |
-| Total historical CLV | $1,612,523.20 |
-| Average historical CLV | $79.93 |
-| Revenue without user ID | $166,205.94 |
-| Unexplained revenue difference | $0.00 |
+| Identified customer spending | $1,612,523.20 |
+| Orders with missing or blank customer IDs | $166,205.94 |
+| **Reconciled revenue** | **$1,778,729.14** |
+| **Unexplained difference** | **$0.00** |
 
-Revenue reconciliation: identified customer revenue ($1,612,523.20) plus revenue associated with missing or blank user IDs ($166,205.94) equals total revenue ($1,778,729.14). Source `ITEM_AMOUNT` reproduces the dashboard revenue; adding option amounts again would increase the total by $85,245.14. The pricing field definition should be confirmed before changing this measure.
+The source field `ITEM_AMOUNT` reproduces dashboard revenue. Adding option amounts separately would increase the total by **$85,245.14**. Confirm the pricing definition before changing this calculation. Source validation also flagged 12 pricing anomalies that still require business review.
 
-## RFM segmentation
+## Customer Segmentation
 
-RFM uses recency, frequency and monetary measures, with a six-month frequency/monetary analysis window and a 30-day new-customer threshold. The revised segmentation prioritizes new customers and requires at least five orders for VIP eligibility alongside score criteria; loyal customers require at least two orders after higher-priority classifications. These are project-specific business rules, not universally validated thresholds.
+Recency, frequency, and monetary value (RFM) rules assigned **20,174 unique customer keys** to five segments. Frequency and spending use a six-month window. Historical customer lifetime value (CLV) measures observed spending to date. Average historical CLV across identified customers was **$79.93**.
 
 | Segment | Customers | Average historical CLV |
 |---|---:|---:|
-| Regular Customers | 8,620 | $54.41 |
-| Churn Risk | 8,070 | $49.81 |
-| Loyal Customers | 1,868 | $126.85 |
+| Regular | 8,620 | $54.41 |
+| Churn risk | 8,070 | $49.81 |
+| Loyal | 1,868 | $126.85 |
 | VIP | 1,165 | $425.50 |
-| New Customers | 451 | $19.60 |
+| New | 451 | $19.60 |
 
-## Dashboard
+The project prioritizes new customers using a 30-day threshold. VIP eligibility requires at least five orders plus qualifying scores. Loyal customers require at least two orders after higher-priority rules are applied. These thresholds are specific to this project.
 
-Seven pages: Executive Overview, Sales Trends and Seasonality, Location Performance, Discount Effectiveness, Customer Lifetime Value and RFM, Customer Churn, and Loyalty Performance.
+## Dashboard & Interpretation
 
-## Running locally
+| Dashboard page | What to examine |
+|---|---|
+| Executive Overview | Revenue, order volume, and average order value |
+| Sales Trends and Seasonality | Changes in demand over time |
+| Location Performance | Differences across restaurant locations |
+| Discount Effectiveness | Data availability for promotion analysis |
+| Customer Lifetime Value and RFM | Historical spending and purchasing patterns |
+| Customer Churn | Customers flagged for retention review |
+| Loyalty Performance | Sales metrics by loyalty status |
 
-Prerequisites: Python, configured AWS credentials with least-privilege Athena/S3/Glue access, deployed analytical datasets and Athena tables, and an accessible query-results S3 prefix. Use the AWS region `us-east-1` for the demonstrated deployment.
+**Interpretation limits**
 
-From the repository root in PowerShell (assuming the existing requirements file contains the dashboard dependencies):
+- The source metadata review found no discount, promotion, or coupon fields. Discount impact remains unknown.
+- Churn risk flags indicate inactivity under the project rules. They do not establish customer departure. Historical CLV does not forecast future spending.
+- All seven pages loaded during validation. Individual chart values and metric definitions received only partial review.
+
+## Repository Guide
+
+- [Dashboard](./restaurant-business-dashboard/) — Streamlit application
+- [SQL Server](./sql_server/) — database scripts
+- [Source code](./src/) — pipeline implementation
+- [Dependencies](./requirements.txt) — Python packages
+
+## Run the Dashboard Locally
+
+The dashboard queries existing AWS resources. These steps start the application and assume the data pipeline has already run.
+
+### Prerequisites
+
+- Python and PowerShell
+- AWS credentials with least-privilege access to Athena, S3, and the Glue Data Catalog
+- Deployed analytical datasets, Athena tables, and a writable S3 query-results location
+- The AWS region for your deployment. The documented run used `us-east-1`.
+
+### Start Streamlit
+
+From the repository root in PowerShell, run the following commands.
 
 ```powershell
 python -m venv .venv
@@ -94,23 +150,18 @@ cd restaurant-business-dashboard
 python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open http://localhost:8501 and enter the Athena workgroup (`primary` in the demonstration) and your own S3 query-results path. Never commit AWS credentials or database passwords.
+Open [the local dashboard](http://localhost:8501). Enter your Athena workgroup and S3 query-results path. The demonstration used the `primary` workgroup.
 
-## Validation and limitations
+### Security & Cost Management
 
-- Source and dashboard revenue and order counts agree; customer revenue reconciles exactly.
-- Athena returned 20,174 unique customer keys and all five revised segments.
-- All seven dashboard pages were observed loading; individual chart values and all metric definitions were not exhaustively independently audited.
-- No discount, promotion or coupon columns were identified in the source metadata review. Discount effectiveness is unavailable, not evidence of zero discount impact.
-- Historical CLV represents observed spending, not predicted future lifetime value.
-- Churn risk is a rule-based classification, not confirmed customer departure.
-- Cumulative snapshot metrics must not be summed across dates; overlapping sales rollups must not be combined.
-- Twelve pricing anomalies were reported during source validation; their business interpretation remains a limitation.
+Keep credentials, database passwords, `.env` files, raw customer records, private identifiers, backups, and sensitive logs out of version control. Share only sanitized examples and validation evidence.
 
-## Security and cleanup
+After a demonstration, review RDS instances, snapshots, Glue schedules, S3 storage, and project-specific networking resources. Remove only resources you no longer need and check AWS billing for remaining charges.
 
-Exclude `.env`, credentials, raw customer records, private identifiers, database backups and sensitive logs from publication. Preserve sanitized code, validation summaries and screenshots. After demonstration, review RDS, Glue schedules, S3 storage and any project-specific networking resources; remove only resources no longer required and verify AWS billing. Retaining cloud data or snapshots may incur charges.
+## Author
 
-## Status
+**Melkamu Teshome**
 
-End-to-end implementation demonstrated successfully. Documentation is based on observed execution and validation results; repository contents, reproducibility from a clean environment, and GitHub publication remain to be verified.
+Data Engineer | Cloud Data Platforms | Analytics Engineering
+
+[GitHub Profile](https://github.com/melkamuteshome)
