@@ -33,17 +33,67 @@ A central reporting challenge was keeping sales totals accurate when orders lack
 - How much revenue can be attributed to identified customers?
 - Does the source capture enough information to evaluate discounts?
 
-## Architecture
+## Data Architecture
+
+The platform follows a cloud-based batch processing architecture that integrates relational data extraction, distributed transformation, analytical storage, serverless SQL processing, and interactive business intelligence.
 
 ```mermaid
 flowchart TD
- A[Amazon RDS SQL Server] --> B[AWS Glue PySpark ETL]
- B --> C[Amazon S3 Parquet]
- C --> E[Amazon Athena]
- D[AWS Glue Data Catalog] --> E
- C -. Table locations .-> D
- E --> F[Streamlit Dashboard]
+    A["Amazon RDS - SQL Server"]
+    B["AWS Glue - PySpark ETL"]
+    C["Amazon S3 - Parquet Storage"]
+    D["AWS Glue Data Catalog"]
+    E["Amazon Athena - SQL Analytics"]
+    F["Streamlit - Interactive Dashboard"]
+
+    A --> B --> C
+    C --> E
+    C -.-> D
+    D --> E
+    E --> F
+
+    B --> Q["Data Quality & Reconciliation"]
+    B -.-> M["Amazon CloudWatch"]
+    I["AWS IAM - Access Control"] -.-> B
+    I -.-> E
+
+    F --> G["Sales & Revenue Analytics"]
+    F --> H["Customer Segmentation & Churn"]
+    F --> J["Location & Loyalty Analytics"]
+
+    classDef source fill:#4285F4,color:#fff,stroke:#174EA6
+    classDef aws fill:#FF9900,color:#000,stroke:#D97706
+    classDef storage fill:#3F8624,color:#fff,stroke:#276419
+    classDef catalog fill:#8C4FFF,color:#fff,stroke:#6030B5
+    classDef analytics fill:#4053D6,color:#fff,stroke:#283A9E
+    classDef dashboard fill:#FF4B4B,color:#fff,stroke:#CC3333
+    classDef quality fill:#00897B,color:#fff,stroke:#00695C
+    classDef operations fill:#24292E,color:#fff,stroke:#111827
+    classDef business fill:#FFD700,color:#000,stroke:#D4A900
+
+    class A source
+    class B aws
+    class C storage
+    class D catalog
+    class E analytics
+    class F dashboard
+    class Q quality
+    class M,I operations
+    class G,H,J business
 ```
+
+### Architectural Design
+
+- **Data Source:** Amazon RDS for SQL Server provides relational transaction and customer data.
+- **Distributed Processing:** AWS Glue and PySpark transform source records into eight analytical datasets.
+- **Analytical Storage:** Amazon S3 stores transformed datasets in Apache Parquet format.
+- **Metadata Management:** AWS Glue Data Catalog maintains table definitions and storage locations.
+- **Query Layer:** Amazon Athena enables serverless SQL analysis.
+- **Data Quality:** Revenue reconciliation and business rule validation support reporting accuracy.
+- **Monitoring & Security:** Amazon CloudWatch and AWS IAM support operational visibility and access control.
+- **Business Intelligence:** Streamlit delivers seven interactive dashboard pages for business analysis.
+
+---
 
 ## Pipeline Design
 
